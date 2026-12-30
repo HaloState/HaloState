@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="HaloState">
+<meta name="theme-color" content="#0b1220">
+<title>HaloState</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin:0; font-family:-apple-system,BlinkMacSystemFont,sans-serif;
+         background:#0b1220; color:#e8eefc;
+         padding:env(safe-area-inset-top) 16px 24px; }
+  h1 { font-size:24px; margin:20px 0 4px; }
+  .sub { color:#8fa0c4; font-size:13px; margin-bottom:16px; }
+  .banner { border-radius:16px; padding:18px; font-size:20px; font-weight:700;
+            text-align:center; background:#12301f; color:#4ade80; margin-bottom:16px; }
+  .banner.alert { background:#4a1212; color:#ff6b6b; animation:pulse 1s infinite; }
+  .banner.offline { background:#2a2f3d; color:#9aa4b8; }
+  @keyframes pulse { 50% { opacity:.6; } }
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  .card { background:#141c2f; border-radius:16px; padding:16px; }
+  .card.wide { grid-column:span 2; }
+  .label { font-size:12px; color:#8fa0c4; text-transform:uppercase; letter-spacing:.05em; }
+  .value { font-size:28px; font-weight:700; margin-top:6px; }
+  .small { font-size:16px; font-weight:600; }
+  .foot { text-align:center; color:#5d6b8a; font-size:12px; margin-top:20px; }
+</style>
+</head>
+<body>
+<h1>HaloState</h1>
+<div class="sub">Wearable safety monitor (student prototype)</div>
+
+<div id="banner" class="banner offline">Connecting...</div>
+
+<div class="grid">
+  <div class="card"><div class="label">Heart rate</div><div class="value" id="bpm">--</div></div>
+  <div class="card"><div class="label">Battery</div><div class="value" id="battery">--</div></div>
+  <div class="card"><div class="label">Wi-Fi signal</div><div class="value" id="rssi">--</div></div>
+  <div class="card"><div class="label">Cell signal</div><div class="value" id="csq">--</div></div>
+  <div class="card wide"><div class="label">Last alert</div><div class="value small" id="lastAlert">None</div></div>
+  <div class="card wide"><div class="label">Last update</div><div class="value small" id="updated">--</div></div>
+</div>
+
+<div class="foot">Not a certified medical or emergency device.</div>
+
+<script>
+const DB_URL = "https://halostate-fa1c2-default-rtdb.asia-southeast1.firebasedatabase.app/.json";
+const OFFLINE_AFTER_MS = 15000;
+
+const $ = id => document.getElementById(id);
+
+async function refresh() {
+  try {
+    const res = await fetch(DB_URL + "?t=" + Date.now(), { cache: "no-store" });
+    const d = await res.json();
+    if (!d) throw new Error("no data");
+
+    const age = Date.now() - (d.updatedAt || 0);
+    const online = d.updatedAt ? age < OFFLINE_AFTER_MS : true;
+    const banner = $("banner");
+
+    if (!online) {
+      banner.className = "banner offline";
+      banner.textContent = "Device offline";
+    } else if (d.alarm) {
+      banner.className = "banner alert";
+      banner.textContent = "ALERT: " + (d.reason || "SOS");
+    } else {
+      banner.className = "banner";
+      banner.textContent = "All safe";
+    }
+
+    $("bpm").textContent = d.bpm ? d.bpm + " bpm" : "--";
+    $("battery").textContent = d.battery != null ? d.battery + "%" : "--";
+    $("rssi").textContent = d.rssi != null ? d.rssi + " dBm" : "--";
+    $("csq").textContent = d.csq != null ? d.csq + "/31" : "--";
+    $("lastAlert").textContent = d.lastAlert || "None";
+    $("updated").textContent = d.updatedAt
+      ? new Date(d.updatedAt).toLocaleTimeString() : "--";
+  } catch (e) {
+    $("banner").className = "banner offline";
+    $("banner").textContent = "No connection";
+  }
+}
+
+refresh();
+setInterval(refresh, 2000);
+</script>
+</body>
+</html>
